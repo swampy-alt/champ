@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FIFA World Cup 2026 Pool Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800;900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+        }
+
+        .card-shadow {
+            box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        .score-btn {
+            transition: all 0.2s ease;
+        }
+
+        .score-btn:hover {
+            transform: scale(1.1);
+            background-color: #f1f5f9;
+        }
+
+        .rank-1 { background-color: #fef3c7; border: 2px solid #fbbf24; color: #92400e; }
+        .rank-2 { background-color: #e2e8f0; border: 2px solid #cbd5e1; color: #334155; }
+        .rank-3 { background-color: #ffedd5; border: 2px solid #fdba74; color: #9a3412; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-extrabold text-slate-900 mb-2 tracking-tight">FIFA 2026 World Cup Pool</h1>
+            <p class="text-slate-500 font-medium mb-4">Official Real-Time Standing Tracker (Updated June 18, 2026)</p>
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+                <div class="inline-flex items-center space-x-4 text-sm font-semibold text-slate-600 bg-white px-6 py-2 rounded-full border border-slate-200 shadow-sm">
+                    <span>Win: <span class="text-emerald-600">2pts</span></span>
+                    <span class="text-slate-300">|</span>
+                    <span>Draw: <span class="text-blue-600">1pt</span></span>
+                    <span class="text-slate-300">|</span>
+                    <span>Loss: <span class="text-rose-600">0pts</span></span>
+                </div>
+            </div>
+        </header>
+
+        <section class="mb-12">
+            <div class="bg-white rounded-2xl border border-slate-100 card-shadow p-6 overflow-hidden">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-2xl font-bold flex items-center text-slate-900 gap-2">
+                        🏆 Participant Leaderboard
+                    </h2>
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-widest font-mono">Calculated Live</span>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="text-slate-400 text-xs uppercase border-b border-slate-100">
+                                <th class="pb-3 pl-2">Rank</th>
+                                <th class="pb-3">Participant</th>
+                                <th class="pb-3">Total Record (W-D-L)</th>
+                                <th class="pb-3 text-right">Total Goals</th>
+                                <th class="pb-3 text-right pr-2">Total Points</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboard-body">
+                            <!-- Populated dynamically via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section class="mb-12 bg-white rounded-2xl border border-slate-100 card-shadow p-6">
+            <div class="mb-6">
+                <h3 class="text-xl font-bold text-slate-900">Chronological Progression Timeline</h3>
+                <p class="text-sm text-slate-500 font-medium">Tracking participant points daily over the course of the World Cup matches.</p>
+            </div>
+            <div class="chart-container">
+                <canvas id="poolChart"></canvas>
+            </div>
+        </section>
+
+        <section class="mb-12">
+            <div class="mb-8">
+                <h2 class="text-2xl font-bold text-slate-900">Participant Draft Pools & Record Editor</h2>
+                <p class="text-slate-500 font-medium">Adjust custom match configurations dynamically. Changes instantly re-sort the leaderboard and charts.</p>
+            </div>
+            
+            <div id="participants-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Dynamically populated via JS -->
+            </div>
+        </section>
+
+        <section class="mb-12 bg-white rounded-2xl border border-slate-100 card-shadow p-6">
+            <div class="mb-6">
+                <h3 class="text-xl font-bold text-slate-900">Total Goals Scored by Pool</h3>
+                <p class="text-sm text-slate-500 font-medium">Visualizing the total combined goals scored by the four teams drafted by each participant.</p>
+            </div>
+            <div class="chart-container">
+                <canvas id="goalsChart"></canvas>
+            </div>
+        </section>
+        
+        <footer class="mt-16 text-center text-slate-400 text-sm border-t border-slate-100 pt-8 pb-4">
+            World Cup 2026 Pool Manager • Syncing real-world scores dynamically
+        </footer>
+    </div>
+
+    <script>
+        const state = {
+            participants: [
+                { id: 1, name: "Mark", color: "#3b82f6", history: [0, 0, 0, 1, 1, 2, 2, 4, 4], teams: [{name: "Spain", w:0, d:1, l:0, g:0}, {name: "Morocco", w:0, d:1, l:0, g:1}, {name: "Senegal", w:0, d:0, l:1, g:1}, {name: "Ghana*", w:1, d:0, l:0, g:1}] },
+                { id: 2, name: "Michael", color: "#10b981", history: [0, 0, 1, 1, 4, 5, 5, 5, 7], teams: [{name: "Netherlands", w:0, d:1, l:0, g:2}, {name: "Canada", w:1, d:1, l:0, g:7}, {name: "Sweden", w:1, d:0, l:0, g:5}, {name: "New Zealand*", w:0, d:1, l:0, g:2}] },
+                { id: 3, name: "Dakota", color: "#f59e0b", history: [0, 0, 1, 1, 2, 2, 4, 4, 4], teams: [{name: "France", w:1, d:0, l:0, g:3}, {name: "Japan", w:0, d:1, l:0, g:2}, {name: "Ecuador", w:0, d:0, l:1, g:0}, {name: "Bosnia and Herzegovina*", w:0, d:1, l:1, g:2}] },
+                { id: 4, name: "Jandra", color: "#8b5cf6", history: [0, 0, 2, 2, 2, 3, 3, 5, 6], teams: [{name: "England", w:1, d:0, l:0, g:4}, {name: "USA", w:1, d:0, l:0, g:4}, {name: "Uruguay", w:0, d:1, l:0, g:1}, {name: "Czechia*", w:0, d:1, l:1, g:2}] },
+                { id: 5, name: "Makayla", color: "#ec4899", history: [0, 2, 2, 2, 2, 3, 5, 5, 7], teams: [{name: "Argentina", w:1, d:0, l:0, g:3}, {name: "Mexico", w:2, d:0, l:0, g:3}, {name: "Turkey", w:0, d:0, l:1, g:0}, {name: "Egypt", w:0, d:1, l:0, g:1}] },
+                { id: 6, name: "Naim", color: "#06b6d4", history: [0, 2, 2, 2, 2, 3, 3, 6, 6], teams: [{name: "Portugal", w:0, d:1, l:0, g:1}, {name: "Colombia", w:1, d:0, l:0, g:3}, {name: "South Korea", w:1, d:0, l:1, g:2}, {name: "Iran*", w:0, d:1, l:0, g:2}] },
+                { id: 7, name: "Kevin", color: "#ef4444", history: [0, 0, 0, 4, 4, 4, 4, 4, 6], teams: [{name: "Brazil", w:0, d:1, l:0, g:1}, {name: "Switzerland", w:1, d:1, l:0, g:5}, {name: "Scotland", w:1, d:0, l:0, g:1}, {name: "Algeria*", w:0, d:0, l:1, g:0}] },
+                { id: 8, name: "Jake", color: "#14b8a6", history: [0, 0, 0, 2, 4, 4, 6, 6, 6], teams: [{name: "Norway", w:1, d:0, l:0, g:4}, {name: "Croatia", w:0, d:0, l:1, g:2}, {name: "Ivory Coast", w:1, d:0, l:0, g:1}, {name: "Australia*", w:1, d:0, l:0, g:2}] },
+                { id: 9, name: "Marion", color: "#6366f1", history: [0, 0, 0, 0, 2, 3, 5, 5, 5], teams: [{name: "Germany", w:1, d:0, l:0, g:7}, {name: "Belgium", w:0, d:1, l:0, g:1}, {name: "Austria", w:1, d:0, l:0, g:3}, {name: "Paraguay*", w:0, d:0, l:1, g:1}] }
+            ],
+            chart: null,
+            goalsChart: null
+        };
+
+        const calculatePoints = (teams) => {
+            return teams.reduce((acc, t) => acc + (t.w * 2) + (t.d * 1), 0);
+        };
+
+        const calculateGoals = (teams) => {
+            return teams.reduce((acc, t) => acc + (t.g || 0), 0);
+        };
+
+        const getOverallStats = (teams) => {
+            const w = teams.reduce((acc, t) => acc + t.w, 0);
+            const d = teams.reduce((acc, t) => acc + t.d, 0);
+            const l = teams.reduce((acc, t) => acc + t.l, 0);
+            return `${w}-${d}-${l}`;
+        };
+
+        function updateScore(pId, tIdx, field, delta) {
+            const participant = state.participants.find(p => p.id === pId);
+            const team = participant.teams[tIdx];
+            team[field] = Math.max(0, team[field] + delta);
+            render();
+        }
+
+        function updateGoals(pId, tIdx, delta) {
+            const participant = state.participants.find(p => p.id === pId);
+            const team = participant.teams[tIdx];
+            if (!('g' in team)) team.g = 0;
+            team.g = Math.max(0, team.g + delta);
+            render();
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('poolChart').getContext('2d');
+            const dates = ["Start", "June 11", "June 12", "June 13", "June 14", "June 15", "June 16", "June 17", "June 18"];
+            
+            const datasets = state.participants.map(p => {
+                const chronologicalPoints = [...p.history];
+                chronologicalPoints[chronologicalPoints.length - 1] = calculatePoints(p.teams); 
+                
+                return {
+                    label: p.name,
+                    data: chronologicalPoints,
+                    borderColor: p.color,
+                    backgroundColor: p.color,
+                    borderWidth: 2.5,
+                    pointRadius: 6,
+                    pointHoverRadius: 9,
+                    fill: false,
+                    tension: 0.15
+                };
+            });
+
+            state.chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                usePointStyle: true,
+                                pointStyle: 'circle',
+                                boxWidth: 8,
+                                font: { size: 12, family: 'Inter', weight: '600' },
+                                padding: 15
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            bodyFont: { family: 'Inter' },
+                            titleFont: { family: 'Inter', weight: 'bold' }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: '#f1f5f9' },
+                            ticks: { color: '#64748b', font: { family: 'Inter', weight: '600' } }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: { 
+                                stepSize: 1, 
+                                color: '#64748b', 
+                                font: { family: 'Inter', weight: '500' } 
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function initGoalsChart() {
+            const ctx = document.getElementById('goalsChart').getContext('2d');
+            const sortedByGoals = [...state.participants].sort((a, b) => calculateGoals(b.teams) - calculateGoals(a.teams));
+            
+            const labels = sortedByGoals.map(p => p.name);
+            const data = sortedByGoals.map(p => calculateGoals(p.teams));
+            const colors = sortedByGoals.map(p => p.color);
+
+            state.goalsChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Total Goals Scored',
+                        data: data,
+                        backgroundColor: colors,
+                        borderColor: colors.map(c => c + 'cc'),
+                        borderWidth: 1,
+                        borderRadius: 6,
+                        barThickness: 16
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            bodyFont: { family: 'Inter' },
+                            titleFont: { family: 'Inter', weight: 'bold' }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: { stepSize: 2, color: '#64748b', font: { family: 'Inter', weight: '500' } }
+                        },
+                        y: {
+                            grid: { display: false },
+                            ticks: { color: '#475569', font: { family: 'Inter', weight: '600', size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function render() {
+            const sorted = [...state.participants].sort((a, b) => {
+                const pointsDiff = calculatePoints(b.teams) - calculatePoints(a.teams);
+                if (pointsDiff !== 0) return pointsDiff;
+                // Primary tiebreaker: total goals scored
+                return calculateGoals(b.teams) - calculateGoals(a.teams);
+            });
+            
+            const lbBody = document.getElementById('leaderboard-body');
+            lbBody.innerHTML = sorted.map((p, idx) => {
+                const points = calculatePoints(p.teams);
+                const stats = getOverallStats(p.teams);
+                const goals = calculateGoals(p.teams);
+                const rankClass = idx === 0 ? 'rank-1' : idx === 1 ? 'rank-2' : idx === 2 ? 'rank-3' : '';
+                return `
+                    <tr class="group hover:bg-slate-50/50 transition-colors">
+                        <td class="py-4 pl-2 font-bold">
+                            <span class="w-8 h-8 flex items-center justify-center rounded-full text-sm ${rankClass}">
+                                ${idx + 1}
+                            </span>
+                        </td>
+                        <td class="py-4 font-bold text-slate-800 flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full inline-block" style="background-color: ${p.color};"></span>
+                            ${p.name}
+                        </td>
+                        <td class="py-4 text-slate-400 font-mono text-sm">${stats}</td>
+                        <td class="py-4 text-right pr-4 font-mono font-bold text-slate-600">${goals}</td>
+                        <td class="py-4 text-right pr-2 font-extrabold text-xl text-slate-900">${points}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const grid = document.getElementById('participants-grid');
+            grid.innerHTML = state.participants.map(p => `
+                <div class="bg-white border border-slate-100 rounded-xl p-5 card-shadow">
+                    <div class="flex justify-between items-center mb-4 border-b border-slate-50 pb-2">
+                        <h4 class="font-bold text-lg text-slate-900 flex items-center gap-2">
+                            <span class="w-3.5 h-3.5 rounded-full" style="background-color: ${p.color};"></span>
+                            ${p.name}
+                        </h4>
+                        <div class="flex flex-col items-end">
+                            <span class="text-xl font-black text-amber-600">${calculatePoints(p.teams)} <span class="text-xs font-bold text-slate-300">PTS</span></span>
+                            <span class="text-[10px] font-bold text-slate-400">${calculateGoals(p.teams)} goals total</span>
+                        </div>
+                    </div>
+                    <div class="space-y-3">
+                        ${p.teams.map((t, tIdx) => `
+                            <div class="bg-slate-50 p-3 rounded-lg border border-slate-100/50">
+                                <div class="text-[10px] font-black uppercase text-slate-400 mb-2 tracking-widest">${t.name}</div>
+                                <div class="flex flex-col space-y-2">
+                                    <div class="flex justify-between items-center">
+                                        <div class="flex space-x-3">
+                                            ${['w', 'd', 'l'].map(field => `
+                                                <div class="text-center">
+                                                    <div class="text-[9px] font-bold text-slate-400 uppercase">${field}</div>
+                                                    <div class="flex items-center space-x-1">
+                                                        <button onclick="updateScore(${p.id}, ${tIdx}, '${field}', -1)" class="w-5 h-5 bg-white border border-slate-200 rounded shadow-sm text-xs score-btn">-</button>
+                                                        <span class="font-bold w-3 text-sm text-slate-700">${t[field]}</span>
+                                                        <button onclick="updateScore(${p.id}, ${tIdx}, '${field}', 1)" class="w-5 h-5 bg-white border border-slate-200 rounded shadow-sm text-xs score-btn">+</button>
+                                                    </div>
+                                                </div>
+                                            `).join('')}
+                                        </div>
+                                        <div class="text-xs font-bold text-amber-700">
+                                            ${(t.w * 2) + (t.d * 1)} pts
+                                        </div>
+                                    </div>
+                                    <div class="flex justify-between items-center pt-2 border-t border-slate-200/60">
+                                        <span class="text-[9px] font-bold text-slate-400 uppercase">Goals Scored:</span>
+                                        <div class="flex items-center space-x-1">
+                                            <button onclick="updateGoals(${p.id}, ${tIdx}, -1)" class="w-5 h-5 bg-white border border-slate-200 rounded shadow-sm text-xs score-btn">-</button>
+                                            <span class="font-bold w-4 text-center text-xs text-slate-700">${t.g || 0}</span>
+                                            <button onclick="updateGoals(${p.id}, ${tIdx}, 1)" class="w-5 h-5 bg-white border border-slate-200 rounded shadow-sm text-xs score-btn">+</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+
+            if (state.chart) {
+                state.chart.data.datasets.forEach(dataset => {
+                    const participant = state.participants.find(p => p.name === dataset.label);
+                    if (participant) {
+                        const updatedTimeline = [...participant.history];
+                        updatedTimeline[updatedTimeline.length - 1] = calculatePoints(participant.teams);
+                        dataset.data = updatedTimeline;
+                    }
+                });
+                state.chart.update();
+            }
+
+            if (state.goalsChart) {
+                const sortedByGoals = [...state.participants].sort((a, b) => calculateGoals(b.teams) - calculateGoals(a.teams));
+                state.goalsChart.data.labels = sortedByGoals.map(p => p.name);
+                state.goalsChart.data.datasets[0].data = sortedByGoals.map(p => calculateGoals(p.teams));
+                state.goalsChart.data.datasets[0].backgroundColor = sortedByGoals.map(p => p.color);
+                state.goalsChart.data.datasets[0].borderColor = sortedByGoals.map(p => p.color);
+                state.goalsChart.update();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initChart();
+            initGoalsChart();
+            render();
+        });
+    </script>
+</body>
+</html>
